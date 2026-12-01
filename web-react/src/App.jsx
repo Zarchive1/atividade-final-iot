@@ -160,6 +160,15 @@ function App() {
               Comandos manuais bloqueados no modo automático
             </p>
           )}
+          <button
+            type="button"
+            onClick={toggleModoAutomatico}
+            disabled={enviando}
+            aria-pressed={modoAutomatico}
+            className="botao-principal"
+          >
+            {modoAutomatico ? "Retomar modo manual" : "Ativar modo automático"}
+          </button>
         </section>
 
         <p className="mensagem" role="status" aria-live="polite">{mensagem}</p>

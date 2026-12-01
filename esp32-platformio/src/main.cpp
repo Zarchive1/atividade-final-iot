@@ -35,6 +35,8 @@ int hysteresis = 5;
 
 // Protótipos das funções
 void handleEstadoLed(AdafruitIO_Data *data);
+void handleModoAutomatico(AdafruitIO_Data *data);
+void handleLimiteLuz(AdafruitIO_Data *data);
 void atualizarLed();
 void publicarEstadoLed();
 void verificarBotao();
@@ -141,11 +143,9 @@ void handleEstadoLed(AdafruitIO_Data *data)
         return;
     }
 
-    // Se estiver em modo automático, ignora o comando com mensagem
+    // Se estiver em modo automático, ignora o comando sem alterar o estado atual
     if (modoAutomatico) {
         Serial.println("Comando manual ignorado: modo automático ativo");
-        estadoLed = false; // Garante que LED fique desligado em modo auto
-        atualizarLed();
         return;
     }
 
@@ -183,7 +183,7 @@ void handleLimiteLuz(AdafruitIO_Data *data)
     String valorRecebido = data->toString();
     valorRecebido.trim();
 
-    if (Number.isInteger(valorRecebido.toInt())) {
+    if (valorRecebido.length() > 0) {
         limiteLuz = constrain(valorRecebido.toInt(), 0, 100);
         Serial.print("Limite de luz atualizado: ");
         Serial.println(limiteLuz);

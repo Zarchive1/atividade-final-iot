@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, Button, StyleSheet, Switch } from "react-native";
+import { View, Text, Button, Switch } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import api from "./axios/axios";
 
@@ -19,19 +19,43 @@ const HomeScreen = () => {
     ocupado.current = true;
 
     try {
-      const [respostaLED, respostaLDR] = await Promise.all([
+      const resultados = await Promise.allSettled([
         api.getLED(),
         api.getLuminosidade(),
+        api.getModoAutomatico(),
+        api.getLimiteLuz(),
       ]);
-      const valorLED = String(respostaLED.data.value).trim().toLowerCase();
-      const valorLDR = Number(respostaLDR.data.value);
 
-      if (valorLED === "true" || valorLED === "false") {
-        setStateLED({ value: valorLED === "true" });
+      const [resultadoLED, resultadoLDR, resultadoModo, resultadoLimite] = resultados;
+
+      if (resultadoLED.status === "fulfilled") {
+        const valorLED = String(resultadoLED.value.data.value).trim().toLowerCase();
+        if (valorLED === "true" || valorLED === "false") {
+          setStateLED({ value: valorLED === "true" });
+        }
       }
-      if (Number.isFinite(valorLDR) && valorLDR >= 0 && valorLDR <= 100) {
-        setLuminosidade(valorLDR);
+
+      if (resultadoLDR.status === "fulfilled") {
+        const valorLDR = Number(resultadoLDR.value.data.value);
+        if (Number.isFinite(valorLDR) && valorLDR >= 0 && valorLDR <= 100) {
+          setLuminosidade(valorLDR);
+        }
       }
+
+      if (resultadoModo.status === "fulfilled") {
+        const valorModo = String(resultadoModo.value.data.value).trim().toLowerCase();
+        if (valorModo === "true" || valorModo === "false") {
+          setAutomaticMode(valorModo === "true");
+        }
+      }
+
+      if (resultadoLimite.status === "fulfilled") {
+        const valorLimite = Number(resultadoLimite.value.data.value);
+        if (Number.isFinite(valorLimite) && valorLimite >= 0 && valorLimite <= 100) {
+          setLimiteLuz(valorLimite);
+        }
+      }
+
       setMensagem("Dados sincronizados");
     } catch (error) {
       setMensagem("Não foi possível consultar os feeds.");
@@ -49,7 +73,7 @@ const HomeScreen = () => {
 
   // Publica um novo comando apenas quando o usuário toca no botão
   async function ledToggle() {
-    if (ocupado.current || stateLED.value === null) return;
+    if (ocupado.current || automaticMode || stateLED.value === null) return;
     ocupado.current = true;
     setEnviando(true);
     const novoEstado = !stateLED.value;
@@ -107,20 +131,29 @@ const HomeScreen = () => {
         </Text>
       )}
 
-      {/* Slider para ajustar o limite de luz -->
-      <Slider
-        minimumValue={0}
-        maximumValue={100}
-        value={limiteLuz}
-        onValueChange={(value) => setLimiteLuz(value)}
-        style={{ width: 300 }}
-        aria-label="Limite de luminosidade (0 a 100)"
-      />
-
-      <Text>Limite de luz: {limiteLuz}</Text>
+      {/* Botões para ajustar o limite de luz */}
+      <View style={{ flexDirection: "row", marginTop: 8, alignItems: "center" }}>
+        <Button
+          title="-10"
+          onPress={async () => {
+            const novoLimite = Math.max(0, limiteLuz - 10);
+            setLimiteLuz(novoLimite);
+            await api.publicarLimiteLuz(novoLimite);
+          }}
+        />
+        <Text style={{ marginHorizontal: 12 }}>Limite: {limiteLuz}%</Text>
+        <Button
+          title="+10"
+          onPress={async () => {
+            const novoLimite = Math.min(100, limiteLuz + 10);
+            setLimiteLuz(novoLimite);
+            await api.publicarLimiteLuz(novoLimite);
+          }}
+        />
+      </View>
 
       {/* Botões de LED desabilitados em modo automático */}
-      <View style={{ flexDirection: "horizontal", marginTop: 20, alignItems: "center" }}>
+      <View style={{ flexDirection: "row", marginTop: 20, alignItems: "center" }}>
         <Button
           title={automaticMode ? "Modo automático ativo" : "Ligar LED"}
           onPress={automaticMode ? null : ledToggle}
